@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Конвертер ключей Bolid</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--text:#1b2430;--muted:#66727f;--line:#d9e0e8;--accent:#c8102e;--warn:#b45309;--code:#eef2f6;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161b;--card:#1b2128;--text:#e8edf2;--muted:#93a0ad;--line:#2d3640;--accent:#ff4d63;--warn:#f0a35a;--code:#252d36}}
+:root[data-theme="dark"]{--bg:#12161b;--card:#1b2128;--text:#e8edf2;--muted:#93a0ad;--line:#2d3640;--accent:#ff4d63;--warn:#f0a35a;--code:#252d36}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:680px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.4rem;margin:0 0 4px}
+h2{font-size:1.05rem;margin:22px 0 10px}
+.sub{color:var(--muted);margin:0 0 18px;font-size:.95rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+label{font-size:.85rem;color:var(--muted)}
+.lh{display:flex;justify-content:space-between;align-items:center;margin:12px 0 4px}
+.lh:first-child{margin-top:0}
+input,textarea,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-family:ui-monospace,Menlo,Consolas,monospace}
+select{font-family:inherit}
+textarea{font-size:.9rem;margin:8px 0}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:.82rem;color:var(--muted);margin-top:8px}
+#msg{min-height:1.3em;margin-top:8px;font-size:.9rem}
+#msg.err{color:var(--accent)}#msg.warn{color:var(--warn)}
+.cp,.btn{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:6px;padding:4px 8px;cursor:pointer;font:inherit;font-size:.8rem}
+.btn{display:inline-block;padding:8px 12px;font-size:.9rem;border-radius:8px;margin:0}
+.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.out{display:flex;align-items:center;gap:8px;margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+.out .k{flex:0 0 28%;font-size:.85rem;color:var(--muted)}
+.out .v{flex:1;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all;background:var(--code);padding:4px 8px;border-radius:6px}
+.note{font-size:.82rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>Конвертер ключей Bolid</h1>
+<p class="sub">Введите код в любом поле: остальные пересчитаются сами, в обе стороны.</p>
+
+<div class="card">
+  <div class="lh"><label for="dec">Десятичный код</label><button type="button" class="cp" data-f="dec">Копировать</button></div>
+  <input id="dec" inputmode="numeric" autocomplete="off" placeholder="например, 123456789012">
+  <div class="lh"><label for="hex">HEX ключа (6 байт, до 12 цифр)</label><button type="button" class="cp" data-f="hex">Копировать</button></div>
+  <input id="hex" autocomplete="off" autocapitalize="characters" placeholder="например, 1CBE991A14">
+  <div class="lh"><label for="bolid">Код Bolid (16 HEX: CRC + ключ + 01)</label><button type="button" class="cp" data-f="bolid">Копировать</button></div>
+  <input id="bolid" autocomplete="off" autocapitalize="characters" placeholder="16 HEX-символов">
+  <div class="lh"><label for="ser">Серия и номер</label><button type="button" class="cp" data-f="sn">Копировать</button></div>
+  <div class="row2"><input id="ser" inputmode="numeric" autocomplete="off" placeholder="серия"><input id="num" inputmode="numeric" autocomplete="off" placeholder="номер (0–65535)"></div>
+  <div id="msg"></div>
+  <div class="btns"><button type="button" id="clr" class="btn">Очистить поля</button></div>
+  <div class="hint">Серия — старшие байты ключа, номер — младшие два байта (0–65535). У карт EM-Marine серия обычно 0–255.</div>
+  <div class="out"><span class="k">Wiegand-26</span><span class="v" id="w26">—</span></div>
+</div>
+
+<h2>Пакетное преобразование</h2>
+<div class="card">
+  <div class="row2">
+    <div><label for="bfrom">Из формата</label><select id="bfrom"><option value="dec">Десятичный</option><option value="hex">HEX ключа</option><option value="bolid">Код Bolid</option><option value="sn">Серия,номер</option></select></div>
+    <div><label for="bto">В формат</label><select id="bto"><option value="bolid">Код Bolid</option><option value="dec">Десятичный</option><option value="hex">HEX ключа</option><option value="sn">Серия,номер</option></select></div>
+  </div>
+  <textarea id="bi" rows="5" placeholder="по одному коду в строке (серия и номер через запятую)"></textarea>
+  <div class="btns"><label class="btn">Открыть .txt<input type="file" id="bf" accept=".txt,text/plain" hidden></label><button type="button" id="br" class="btn on">Конвертировать список</button><button type="button" id="bc" class="btn">Копировать результат</button><button type="button" id="bx" class="btn">Очистить</button></div>
+  <textarea id="bo" rows="5" readonly></textarea>
+</div>
+</main>
+<script>
+(function(){
+var $=function(id){return document.getElementById(id)};
+var MAX=281474976710655;
+function pad(x,l){x=String(x);while(x.length<l)x="0"+x;return x}
+function p2(x){return (x<16?"0":"")+x.toString(16).toUpperCase()}
+function ones(s){return s.split("1").length-1}
+function crc8(a){var c=0;a.forEach(function(x){c^=x;for(var i=0;i<8;i++)c=(c&1)?((c>>1)^140):(c>>1)});return c}
+function int(s,max){s=String(s).trim();if(!/^\d+$/.test(s))return null;var x=Number(s);return x<=max?x:null}
+function parseFrom(kind,raw){
+  var s=raw.trim(),v,w="",i;
+  if(kind==="dec"){
+    v=int(s,MAX);
+    if(v===null)throw new Error("Десятичный код: целое число от 0 до "+MAX+".");
+  }else if(kind==="hex"){
+    s=s.replace(/^0x/i,"").replace(/\s+/g,"");
+    if(!/^[0-9a-fA-F]{1,12}$/.test(s))throw new Error("HEX ключа: от 1 до 12 цифр (0–9, A–F).");
+    v=parseInt(s,16);
+  }else if(kind==="bolid"){
+    s=s.replace(/\s+/g,"");
+    if(!/^[0-9a-fA-F]{16}$/.test(s))throw new Error("Код Bolid: ровно 16 HEX-символов.");
+    var by=[];for(i=0;i<8;i++)by.push(parseInt(s.substr(i*2,2),16));
+    var c=crc8([by[7],by[6],by[5],by[4],by[3],by[2],by[1]]);
+    if(by[7]!==1)w="Последний байт не 01. ";
+    if(c!==by[0])w+="CRC не совпадает, ожидалось "+p2(c)+".";
+    v=parseInt(s.substr(2,12),16);
+  }else{
+    var p=s.split(/[\s,;]+/).filter(Boolean);
+    if(p.length!==2)throw new Error("Серия и номер: два числа через запятую.");
+    var a=int(p[0],4294967295),b=int(p[1],65535);
+    if(a===null||b===null)throw new Error("Серия: 0–4294967295, номер: 0–65535.");
+    v=a*65536+b;
+  }
+  return {v:v,w:w.trim()};
+}
+function build(v){
+  var h=pad(v.toString(16).toUpperCase(),12),by=[],i;
+  for(i=0;i<6;i++)by.push(parseInt(h.substr(i*2,2),16));
+  var c=crc8([1,by[5],by[4],by[3],by[2],by[1],by[0]]);
+  return {dec:String(v),hex:h,bolid:p2(c)+h+"01",ser:String(Math.floor(v/65536)),num:String(v%65536)};
+}
+function fmt(kind,o){return kind==="sn"?o.ser+","+o.num:o[kind]}
+function wieg(v){
+  if(v>16777215)return "— (нужна серия не больше 255)";
+  var d=pad(Math.floor(v/65536).toString(2),8)+pad((v%65536).toString(2),16);
+  var pe=ones(d.slice(0,12))%2?"1":"0",po=ones(d.slice(12))%2?"0":"1";
+  return pe+" "+d.slice(0,8)+" "+d.slice(8)+" "+po;
+}
+var keys=["dec","hex","bolid","ser","num"];
+function setOut(o,skip){keys.forEach(function(k){if(skip.indexOf(k)<0)$(k).value=o?o[k]:""})}
+function onIn(kind){
+  var msg=$("msg");msg.textContent="";msg.className="";
+  var skip=kind==="sn"?["ser","num"]:[kind],raw;
+  if(kind==="sn"){
+    var a=$("ser").value.trim(),b=$("num").value.trim();
+    raw=(a||b)?(a||"0")+","+(b||"0"):"";
+  }else raw=$(kind).value;
+  if(!raw.trim()){setOut(null,skip);$("w26").textContent="—";return}
+  try{
+    var r=parseFrom(kind,raw);
+    setOut(build(r.v),skip);$("w26").textContent=wieg(r.v);
+    if(r.w){msg.textContent=r.w;msg.className="warn"}
+  }catch(e){setOut(null,skip);$("w26").textContent="—";msg.textContent=e.message;msg.className="err"}
+}
+["dec","hex","bolid"].forEach(function(k){$(k).addEventListener("input",function(){onIn(k)})});
+["ser","num"].forEach(function(k){$(k).addEventListener("input",function(){onIn("sn")})});
+function cp(txt,b,label){
+  var done=function(){b.textContent="Готово";setTimeout(function(){b.textContent=label},1200)};
+  function fb(){try{var t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();document.execCommand("copy");document.body.removeChild(t);done()}catch(x){}}
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,fb)}else{fb()}}catch(e){fb()}
+}
+document.querySelectorAll(".cp").forEach(function(b){
+  b.addEventListener("click",function(){
+    var f=b.dataset.f,t=f==="sn"?($("ser").value&&$("num").value?$("ser").value+","+$("num").value:""):$(f).value;
+    if(t)cp(t,b,"Копировать");
+  });
+});
+$("br").addEventListener("click",function(){
+  var from=$("bfrom").value,to=$("bto").value;
+  var out=$("bi").value.split(/\r?\n/).filter(function(l){return l.trim()}).map(function(l){
+    try{return fmt(to,build(parseFrom(from,l).v))}catch(e){return "ОШИБКА: "+l.trim()}
+  });
+  $("bo").value=out.join("\n");
+});
+$("bc").addEventListener("click",function(){var v=$("bo").value;if(v)cp(v,$("bc"),"Копировать результат")});
+$("bf").addEventListener("change",function(){
+  var f=this.files&&this.files[0];if(!f)return;
+  var r=new FileReader();r.onload=function(){$("bi").value=String(r.result)};r.readAsText(f);
+});
+$("clr").addEventListener("click",function(){
+  keys.forEach(function(k){$(k).value=""});
+  $("w26").textContent="—";
+  $("msg").textContent="";$("msg").className="";
+  $("dec").focus();
+});
+$("bx").addEventListener("click",function(){
+  $("bi").value="";$("bo").value="";$("bf").value="";
+});
+})();
+</script>
+</body>
+</html>
